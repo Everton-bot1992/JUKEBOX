@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#ff3d9a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Jukebox">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jukebox</title>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  font-family: system-ui, -apple-system, sans-serif; color: #fbe9ff;
+  background: linear-gradient(#0c0a1a 0%, #1a0d2e 60%, #0a0612 100%);
+  min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+  padding: max(16px, env(safe-area-inset-top)) 12px max(24px, env(safe-area-inset-bottom));
+  overflow-x: hidden; user-select: none; -webkit-user-select: none;
+}
+body::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .35;
+  background: repeating-linear-gradient(60deg, #ff3d9a22 0 2px, #0000 2px 40px), repeating-linear-gradient(-60deg, #3ddcff22 0 2px, #0000 2px 40px);
+}
+.neon-sign { font-family: Georgia, serif; font-style: italic; font-size: 26px; margin: 4px 0 12px; letter-spacing: 2px; color: #fff; text-shadow: 0 0 6px #ff3d9a, 0 0 14px #ff3d9a, 0 0 28px #ff3d9a; animation: flicker 4s infinite; }
+@keyframes flicker { 0%,19%,21%,23%,25%,54%,56%,100% { opacity: 1; } 20%,24%,55% { opacity: .6; } }
+
+.jb { position: relative; width: min(92vw, 360px); z-index: 1; }
+.dome {
+  position: relative; border-radius: 180px 180px 14px 14px / 150px 150px 14px 14px;
+  background: linear-gradient(#e8f4ff, #ffd0e6 40%, #fff3d6 80%);
+  padding: 20px 26px 0; box-shadow: 0 0 40px #ff3d9a88, 0 0 80px #3ddcff44, inset 0 0 0 4px #c8143c;
+  border: 6px solid #c8143c; transition: box-shadow .6s;
+}
+.tube { position: absolute; top: 18px; bottom: 80px; width: 14px; border-radius: 10px; background: linear-gradient(90deg, #fff, #ffe0f0); box-shadow: 0 0 10px currentColor, 0 0 24px currentColor, 0 0 40px currentColor; animation: hue 6s linear infinite; color: #ff3d9a; }
+.tube.l { left: -10px; } .tube.r { right: -10px; }
+@keyframes hue { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(360deg); } }
+.chrome { height: 12px; border-radius: 6px; background: linear-gradient(#fff, #9aa, #667 60%, #ddd); box-shadow: 0 2px 4px #0008; margin: 6px -6px; }
+.window { height: 150px; border-radius: 110px 110px 10px 10px / 90px 90px 10px 10px; background: radial-gradient(ellipse at 50% 100%, #ff7aa8, #5a1b44 60%, #1a0a22); border: 4px solid #d8a94c; box-shadow: inset 0 0 30px #000c, 0 0 14px #ffd166aa; position: relative; overflow: hidden; margin-bottom: 10px; }
+.disc { position: absolute; left: 50%; bottom: -30px; width: 170px; height: 170px; margin-left: -85px; border-radius: 50%; background: repeating-radial-gradient(circle, #111 0 2px, #2a2a2a 3px 4px); animation: spin 3s linear infinite; animation-play-state: paused; }
+.disc.playing { animation-play-state: running; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.lbl { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); width: 80%; text-align: center; font-size: 13px; font-weight: 700; color: #fff; text-shadow: 0 0 6px #ffd166; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.display { background: #0b0716; border-radius: 6px; padding: 6px 10px; margin-bottom: 10px; color: #ffe14d; font-family: 'Courier New', monospace; font-size: 13px; text-align: center; box-shadow: inset 0 0 8px #000, 0 0 10px #ffe14d55; border: 2px solid #5a4a1a; height: 34px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plsel { width: 100%; margin-bottom: 10px; font: inherit; font-size: 14px; padding: 8px; border-radius: 8px; border: 2px solid #c8143c; background: #fff3d6; color: #5a0f2a; font-weight: 700; }
+.selector { background: linear-gradient(#f0f0f0, #b8b8c8); border-radius: 10px; padding: 8px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 12px; max-height: 150px; overflow-y: auto; box-shadow: inset 0 2px 4px #0006, 0 2px 0 #fff8; }
+.selector button { font: inherit; font-size: 13px; font-weight: 700; height: 30px; border: 0; border-radius: 6px; cursor: pointer; background: linear-gradient(#ffe0ef, #ff7aa8); color: #5a0f2a; box-shadow: 0 2px 0 #7a1f44; }
+.selector button.cur { background: linear-gradient(#ffe14d, #ffb300); box-shadow: 0 0 10px #ffe14d, 0 2px 0 #7a5a00; }
+.selector .empty { grid-column: 1 / -1; text-align: center; color: #555; font-size: 12px; padding: 10px; }
+.front { background: linear-gradient(90deg, #8a5a2a, #c49262 50%, #8a5a2a); border-radius: 0 0 12px 12px; padding: 14px 14px 18px; margin: 0 -26px -20px; box-shadow: inset 0 0 0 3px #5a3517, inset 0 2px 6px #fff4; }
+.bubble { height: 110px; border-radius: 50px 50px 6px 6px / 46px 46px 6px 6px; background: linear-gradient(#fff6e6, #ffd9b5); box-shadow: 0 0 22px #ff3d9a, inset 0 0 14px #ffb37d; margin: 0 auto 14px; width: 70%; border: 3px solid #c8143c; animation: hue 8s linear infinite; }
+.controls { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.btn { font: inherit; font-size: 15px; font-weight: 700; color: #fff; border: 0; border-radius: 50%; width: 46px; height: 46px; cursor: pointer; background: radial-gradient(circle at 35% 30%, #ff9ccc, #c8143c 70%); box-shadow: 0 4px 0 #6a0a20, 0 0 12px #ff3d9a88; }
+.btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #6a0a20; }
+.btn.play { width: 60px; height: 60px; background: radial-gradient(circle at 35% 30%, #fff1a0, #ffb300 70%); color: #3a2400; box-shadow: 0 4px 0 #7a5000, 0 0 14px #ffd166aa; }
+.btn.power { background: radial-gradient(circle at 35% 30%, #9ef7a6, #1d8a2c 70%); box-shadow: 0 4px 0 #0f4a18, 0 0 12px #6fe07a; }
+.btn.power.off { background: radial-gradient(circle at 35% 30%, #888, #333 70%); box-shadow: 0 4px 0 #111; }
+.vol { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 13px; color: #3a2008; font-weight: 700; justify-content: center; }
+.vol input { width: 60%; accent-color: #c8143c; }
+.info { text-align: center; margin: 16px 0 6px; min-height: 44px; width: min(92vw, 360px); z-index: 1; }
+.info .t { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.info .a { font-size: 13px; opacity: .7; }
+.bar { height: 6px; background: #0008; border-radius: 4px; overflow: hidden; margin: 10px auto 14px; width: min(92vw, 360px); z-index: 1; }
+.bar div { height: 100%; width: 0; background: linear-gradient(90deg, #ff3d9a, #3ddcff, #ffe14d); }
+.bottom { display: flex; gap: 10px; width: min(92vw, 360px); z-index: 1; }
+.bottom button { flex: 1; height: 44px; font: inherit; font-size: 14px; color: #fff; border: 0; border-radius: 12px; cursor: pointer; background: linear-gradient(#ff3d9a, #8a1450); box-shadow: 0 4px 0 #4a0a2a, 0 0 14px #ff3d9a66; }
+.bottom button.alt { background: linear-gradient(#3ddcff, #1d6e8a); box-shadow: 0 4px 0 #0c3a4a, 0 0 14px #3ddcff66; }
+.bottom button:active { transform: translateY(2px); }
+input[type=file] { display: none; }
+.status { font-size: 12px; opacity: .6; text-align: center; margin-top: 8px; width: min(92vw, 360px); z-index: 1; min-height: 16px; }
+.list { margin-top: 10px; max-height: 180px; overflow-y: auto; width: min(92vw, 360px); background: #0008; border-radius: 14px; padding: 6px; z-index: 1; border: 1px solid #ff3d9a55; }
+.list div { padding: 9px 10px; border-radius: 10px; cursor: pointer; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.list div.cur { background: #ff3d9a44; color: #ffe14d; text-shadow: 0 0 6px #ffe14d; }
+.empty-msg { text-align: center; font-size: 13px; opacity: .6; padding: 12px; }
+</style>
+</head>
+<body>
+
+<div class="neon-sign">Jukebox</div>
+
+<div class="jb">
+  <div class="dome" id="dome">
+    <span class="tube l"></span>
+    <span class="tube r"></span>
+    <div class="chrome"></div>
+    <div class="window">
+      <div class="disc" id="disc"></div>
+      <div class="lbl" id="labelTitle">Sem disco</div>
+    </div>
+    <div class="display" id="display">INSIRA MÚSICAS</div>
+    <select class="plsel" id="plsel" aria-label="Playlist"><option>Nenhuma pasta carregada</option></select>
+    <div class="selector" id="selector"><div class="empty">Suas músicas aparecem aqui</div></div>
+    <div class="chrome" style="margin-top:0"></div>
+
+    <div class="front">
+      <div class="bubble"></div>
+      <div class="controls">
+        <button class="btn power off" id="power" aria-label="Ligar ou desligar">⏻</button>
+        <button class="btn" id="prev" aria-label="Anterior">⏮</button>
+        <button class="btn play" id="play" aria-label="Tocar">▶</button>
+        <button class="btn" id="next" aria-label="Próxima">⏭</button>
+      </div>
+      <div class="vol">🔈 <input type="range" id="volume" min="0" max="1" step="0.01" value="0.8"> 🔊</div>
+    </div>
+  </div>
+</div>
+
+<div class="info">
+  <div class="t" id="title">Nenhuma música carregada</div>
+  <div class="a" id="artist">Escolha a pasta da sua música</div>
+</div>
+<div class="bar"><div id="progress"></div></div>
+
+<div class="bottom">
+  <button id="folderBtn">📁 Pasta de músicas</button>
+  <button class="alt" id="addBtn">+ Arquivos</button>
+</div>
+<div class="status" id="status"></div>
+<input type="file" id="folder" webkitdirectory directory multiple>
+<input type="file" id="files" accept="audio/*,.m3u,.m3u8" multiple>
+<div class="list" id="list"><div class="empty-msg">Sua playlist aparece aqui</div></div>
+
+<audio id="audio" preload="auto"></audio>
+
+<script>
+const $ = id => document.getElementById(id);
+const audio = $('audio'), progress = $('progress'), selector = $('selector'), list = $('list'), plsel = $('plsel');
+const playBtn = $('play'), powerBtn = $('power'), disc = $('disc'), dome = $('dome'), statusEl = $('status');
+const AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|oga|flac|opus|wma|mp4)$/i;
+
+let lib = [];        // músicas: {id, name, title, artist, url}
+let pls = [];        // playlists: {name, idx: [índices em lib]}
+let cur = 0;         // playlist atual
+let pos = -1;        // posição na playlist atual
+let playing = false, powered = false, ctx = null;
+
+/* ---------- armazenamento no navegador (IndexedDB) ---------- */
+function openDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('jukebox', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('items', { keyPath: 'id' });
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function dbPut(rec) {
+  const d = await openDB();
+  return new Promise(res => { const tx = d.transaction('items', 'readwrite'); tx.objectStore('items').put(rec); tx.oncomplete = res; tx.onerror = res; });
+}
+async function dbAll() {
+  const d = await openDB();
+  return new Promise(res => { const q = d.transaction('items').objectStore('items').getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => res([]); });
+}
+async function dbClear() {
+  const d = await openDB();
+  return new Promise(res => { const tx = d.transaction('items', 'readwrite'); tx.objectStore('items').clear(); tx.oncomplete = res; tx.onerror = res; });
+}
+
+/* ---------- utilidades ---------- */
+function splitName(name) {
+  const base = name.replace(/\.[^.]+$/, '').replace(/_+/g, ' ').trim();
+  const p = base.split(' - ');
+  if (p.length >= 2) return { artist: p[0].trim(), title: p.slice(1).join(' - ').trim() };
+  return { artist: 'Artista desconhecido', title: base };
+}
+const baseName = p => decodeURIComponent(String(p).split(/[\\/]/).pop()).trim().toLowerCase();
+
+function selectSound() {
+  try {
+    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = ctx.currentTime;
+    [523, 659, 784].forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + i * 0.09);
+      g.gain.exponentialRampToValueAtTime(0.18, t + i * 0.09 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.09 + 0.4);
+      o.connect(g); g.connect(ctx.destination); o.start(t + i * 0.09); o.stop(t + i * 0.09 + 0.45);
+    });
+  } catch (e) {}
+}
+
+/* ---------- montar biblioteca a partir de arquivos ---------- */
+function buildFromRecords(records) {
+  lib = []; pls = [];
+  const byName = new Map();
+  const audioRecs = records.filter(r => r.kind === 'audio');
+  audioRecs.forEach(r => {
+    const url = URL.createObjectURL(r.blob);
+    const { artist, title } = splitName(r.name);
+    lib.push({ id: r.id, name: r.name, title, artist, url });
+    byName.set(baseName(r.name), lib.length - 1);
+  });
+  // playlist "Todas as músicas"
+  if (lib.length) pls.push({ name: 'Todas as músicas', idx: lib.map((_, i) => i) });
+  // playlists .m3u
+  records.filter(r => r.kind === 'pl').forEach(r => {
+    const idxs = [];
+    r.text.split(/\r?\n/).forEach(line => {
+      const l = line.trim();
+      if (!l || l.startsWith('#')) return;
+      const i = byName.get(baseName(l));
+      if (i !== undefined) idxs.push(i);
+    });
+    if (idxs.length) pls.push({ name: r.name.replace(/\.[^.]+$/, ''), idx: idxs });
+  });
+  renderPlaylistSelect();
+  showPlaylist(0);
+}
+
+function renderPlaylistSelect() {
+  if (!pls.length) { plsel.innerHTML = '<option>Nenhuma pasta carregada</option>'; return; }
+  plsel.innerHTML = '';
+  pls.forEach((p, i) => {
+    const o = document.createElement('option');
+    o.value = i; o.textContent = p.name + ' (' + p.idx.length + ')';
+    plsel.appendChild(o);
+  });
+  plsel.value = cur;
+}
+
+function showPlaylist(p) {
+  cur = p; pos = -1;
+  plsel.value = p;
+  renderSelector(); renderList();
+  if (!pls.length) return;
+  $('display').textContent = 'PRONTO';
+}
+
+function queue() { return pls[cur] ? pls[cur].idx : []; }
+function currentTrack() { return pos >= 0 ? lib[queue()[pos]] : null; }
+
+function renderSelector() {
+  const q = queue();
+  if (!q.length) { selector.innerHTML = '<div class="empty">Suas músicas aparecem aqui</div>'; return; }
+  selector.innerHTML = '';
+  q.forEach((li, p) => {
+    const b = document.createElement('button');
+    b.textContent = p + 1;
+    b.title = lib[li].title + ' — ' + lib[li].artist;
+    if (p === pos) b.classList.add('cur');
+    b.onclick = () => { if (!powered) return; loadPos(p); play(true); };
+    selector.appendChild(b);
+  });
+}
+
+function renderList() {
+  const q = queue();
+  if (!q.length) { list.innerHTML = '<div class="empty-msg">Sua playlist aparece aqui</div>'; return; }
+  list.innerHTML = '';
+  q.forEach((li, p) => {
+    const t = lib[li];
+    const d = document.createElement('div');
+    d.textContent = (p + 1) + '. ' + t.title + ' — ' + t.artist;
+    if (p === pos) d.classList.add('cur');
+    d.onclick = () => { if (!powered) return; loadPos(p); play(true); };
+    list.appendChild(d);
+  });
+}
+
+function loadPos(p) {
+  pos = p;
+  const t = currentTrack();
+  audio.src = t.url;
+  $('title').textContent = t.title;
+  $('artist').textContent = t.artist;
+  $('labelTitle').textContent = t.title;
+  $('display').textContent = 'Nº ' + (p + 1) + ' · ' + t.title;
+  progress.style.width = '0%';
+  renderSelector(); renderList();
+}
+
+function setPlaying(p) {
+  playing = p;
+  disc.classList.toggle('playing', p);
+  dome.style.boxShadow = p
+    ? '0 0 60px #ff3d9acc, 0 0 110px #3ddcff66, inset 0 0 0 4px #c8143c'
+    : '0 0 40px #ff3d9a88, 0 0 80px #3ddcff44, inset 0 0 0 4px #c8143c';
+  playBtn.textContent = p ? '❚❚' : '▶';
+}
+
+function setPower(on) {
+  powered = on;
+  powerBtn.classList.toggle('off', !on);
+  if (!on) { audio.pause(); setPlaying(false); $('display').textContent = ''; }
+  else { selectSound(); $('display').textContent = pls.length ? 'PRONTO' : 'INSIRA MÚSICAS'; }
+}
+
+function play(withSound) {
+  if (!powered) return;
+  if (pos < 0) { if (queue().length) loadPos(0); else { $('folder').click(); return; } }
+  if (withSound) selectSound();
+  audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+}
+function pause() { audio.pause(); setPlaying(false); }
+
+powerBtn.onclick = () => setPower(!powered);
+playBtn.onclick = () => { if (!powered) return; playing ? pause() : play(true); };
+$('prev').onclick = () => { const q = queue(); if (!powered || !q.length) return; loadPos((pos - 1 + q.length) % q.length); play(true); };
+$('next').onclick = () => { const q = queue(); if (!powered || !q.length) return; loadPos((pos + 1) % q.length); play(true); };
+plsel.onchange = () => showPlaylist(parseInt(plsel.value, 10));
+
+audio.volume = 0.8;
+$('volume').oninput = e => { audio.volume = parseFloat(e.target.value); };
+audio.ontimeupdate = () => { if (audio.duration) progress.style.width = (audio.currentTime / audio.duration * 100) + '%'; };
+audio.onended = () => {
+  const q = queue();
+  if (powered && q.length) { loadPos((pos + 1) % q.length); play(false); } else setPlaying(false);
+};
+audio.onerror = () => setPlaying(false);
+
+/* ---------- importar pasta ou arquivos ---------- */
+async function importFiles(fileList, fromFolder) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  statusEl.textContent = 'Lendo ' + files.length + ' arquivo(s)...';
+  const audios = files.filter(f => (f.type && f.type.startsWith('audio')) || AUDIO_EXT.test(f.name));
+  const plays = files.filter(f => /\.(m3u|m3u8)$/i.test(f.name));
+  const folderName = fromFolder && files[0].webkitRelativePath ? files[0].webkitRelativePath.split('/')[0] : null;
+  for (const f of audios) {
+    await dbPut({ id: 'a:' + (f.webkitRelativePath || f.name), kind: 'audio', name: f.name, blob: f });
+  }
+  for (const f of plays) {
+    await dbPut({ id: 'p:' + (f.webkitRelativePath || f.name), kind: 'pl', name: f.name, text: await f.text() });
+  }
+  if (folderName && audios.length) {
+    // playlist com o nome da pasta, com todas as faixas dela
+    const names = audios.map(f => f.name);
+    await dbPut({ id: 'p:__folder__' + folderName, kind: 'pl', name: folderName + '.m3u', text: names.join('\n') });
+  }
+  await reload();
+  statusEl.textContent = audios.length + ' música(s) e ' + plays.length + ' playlist(s) importadas. Ficam salvas neste navegador.';
+}
+
+async function reload() {
+  const recs = await dbAll();
+  buildFromRecords(recs);
+}
+
+$('folderBtn').onclick = () => $('folder').click();
+$('addBtn').onclick = () => $('files').click();
+$('folder').onchange = e => { importFiles(e.target.files, true); e.target.value = ''; };
+$('files').onchange = e => { importFiles(e.target.files, false); e.target.value = ''; };
+
+// Restaura biblioteca salva ao abrir
+(async () => {
+  try { await reload(); if (lib.length) statusEl.textContent = lib.length + ' música(s) carregadas do seu navegador.'; }
+  catch (e) { statusEl.textContent = 'Não consegui acessar o armazenamento deste navegador.'; }
+  renderSelector(); renderList();
+})();
+</script>
+</body>
+</html>
